@@ -80,6 +80,7 @@ import {
 } from "../components/ui/select";
 import { Ratings } from "../components/ui/ratings";
 import { Card, CardContent } from "../components/ui/card";
+import { Spinner } from "../components/ui/spinner";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert";
 import { CalendarOffIcon } from "lucide-react";
 import AsciinemaPlayer from "../components/common/AsciinemaPlayer";
@@ -406,12 +407,14 @@ export default function SupportTicketDetailPage({
   const [refreshNonce, setRefreshNonce] = useState(0);
   const ticketState = useJson<SupportTicketDetailRecord>(
     id ? `${apiBase}/${id}${toQueryString({ refresh: refreshNonce })}` : null,
+    { keepPreviousData: true, resetKey: id },
   );
   const ticket = ticketState.data;
   const refsState = useJson<CrossReferencesResponse>(
     id
       ? `${apiBase}/${id}/references${toQueryString({ refresh: refreshNonce })}`
       : null,
+    { keepPreviousData: true, resetKey: id },
   );
   const [formState, setFormState] = useState<SupportTicketDetailState | null>(
     null,
@@ -420,6 +423,7 @@ export default function SupportTicketDetailPage({
   const submissionGuard = useSubmissionGuard();
   const [replyState, setReplyState] = useState({ saving: false, error: "" });
   const [replyBody, setReplyBody] = useState("");
+  const [replyEditorKey, setReplyEditorKey] = useState(0);
   const [replyIsPublic, setReplyIsPublic] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [ratingValue, setRatingValue] = useState<number>(0);
@@ -525,7 +529,13 @@ export default function SupportTicketDetailPage({
   }, [ticket]);
 
   useEffect(() => {
-    if (!ticket) {
+    if (ticketState.error && ticket) {
+      toast.error(ticketState.error);
+    }
+  }, [ticketState.error, ticket]);
+
+  useEffect(() => {
+    if (!ticket || ticketState.loading) {
       return;
     }
     const params = new URLSearchParams(location.search);
@@ -546,7 +556,13 @@ export default function SupportTicketDetailPage({
         ticket.actionPath || location.pathname,
       );
     }
-  }, [ticket, scrollToMessages, location.search, location.pathname]);
+  }, [
+    ticket,
+    ticketState.loading,
+    scrollToMessages,
+    location.search,
+    location.pathname,
+  ]);
 
   const updateFormState = <K extends keyof SupportTicketDetailState>(
     field: K,
@@ -721,6 +737,7 @@ export default function SupportTicketDetailPage({
       } else {
         setRefreshNonce((current) => current + 1);
         setReplyBody("");
+        setReplyEditorKey((current) => current + 1);
         setReplyIsPublic(true);
         setFiles([]);
         if (fileInputRef.current) {
@@ -1344,6 +1361,7 @@ export default function SupportTicketDetailPage({
                 </div>
                 <form className="space-y-6" onSubmit={submitReply}>
                   <LexicalEditor
+                    key={replyEditorKey}
                     value={replyBody}
                     onChange={setReplyBody}
                     inputRef={replyInputRef}
@@ -1441,7 +1459,14 @@ export default function SupportTicketDetailPage({
                       )}
                     </div>
                     <Button type="submit" disabled={replyState.saving}>
-                      {replyState.saving ? "Adding..." : "Add"}
+                      {replyState.saving ? (
+                        <>
+                          <Spinner className="size-4" />
+                          Adding...
+                        </>
+                      ) : (
+                        "Add"
+                      )}
                     </Button>
                   </div>
                 </form>

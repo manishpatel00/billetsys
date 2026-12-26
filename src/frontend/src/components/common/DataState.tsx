@@ -22,7 +22,7 @@ export default function DataState<T>({
   emptyMessage,
   children,
 }: DataStateProps<T>) {
-  if (state.loading) {
+  if (state.loading && !state.data) {
     return (
       <div className="flex items-center gap-2 text-muted-foreground p-4">
         <Spinner className="size-4" />
@@ -43,7 +43,7 @@ export default function DataState<T>({
     );
   }
 
-  if (state.error) {
+  if (state.error && !state.data) {
     return <p className="text-destructive font-semibold">{state.error}</p>;
   }
 
